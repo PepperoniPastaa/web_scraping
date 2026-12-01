@@ -4,6 +4,8 @@ import json
 from sqlmodel import Session, select, Column, Field, create_engine, SQLModel
 from html.parser import HTMLParser
 from pathlib import Path
+from tinydb import TinyDB, Query
+
 
 
 class Recipe(SQLModel, table=True):
@@ -24,6 +26,23 @@ BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "recipes.db"
 engine = create_engine(f"sqlite:///{DB_PATH}")
 SQLModel.metadata.create_all(engine)
+
+with TinyDB(str(BASE_DIR / "recipes_tiny.json"), indent=4) as db:
+    with Session(engine) as session:
+        all_recipes = session.exec(select(Recipe)).all()
+        for recipe in all_recipes:
+            recipe_dict = recipe.model_dump()
+            recipe_dict["category"] = json.loads(recipe_dict["category"] or "null") 
+            recipe_dict["cuisine"] = json.loads(recipe_dict["cuisine"] or "null")
+            recipe_dict["ingredients"] = json.loads(recipe_dict["ingredients"] or "null")
+
+            db.upsert(
+                recipe_dict,
+                Query().source_url == recipe_dict["source_url"]
+            )
+        print("Recipes in tinydb:", len(db))
+exit()
+
 
 
 url = 'https://www.allrecipes.com/sitemap_1.xml'
@@ -143,6 +162,7 @@ with Session(engine) as session:
     recipes.clear()
 
 print("Scraping done. Total scraped recipes:", scraped, "Total failed recipes:", failed, "Total skipped recipes:", skipped)
+
 
 
 
